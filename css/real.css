@@ -1,0 +1,43 @@
+/* Additions for the working app (on top of the prototype's design tokens in app.css). */
+.tbtn { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 3px 2px 2px; display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.tbtn.has { border-color: var(--ink); color: var(--ink); font-weight: 600; }
+.tbtn.planned { box-shadow: inset 0 -4px 0 var(--warn); }
+.tbtn:hover { border-color: var(--accent); }
+.tsvg { width: 100%; max-width: 40px; aspect-ratio: 1; display: block; }
+.chart-wrap { overflow-x: auto; display: flex; flex-direction: column; gap: 10px; }
+.chart-wrap .teeth { min-width: 560px; }
+.chart-wrap .palmer.prim .teeth { min-width: 380px; }
+.chartq { display: flex; flex-direction: column; gap: 6px; }
+.chartq .teeth > :nth-child(8) { margin-right: 8px; }
+.chartq.prim .teeth > :nth-child(8) { margin-right: 0; }
+.chartq.prim .teeth > :nth-child(5) { margin-right: 8px; }
+.midline { border-top: 2px solid var(--ink); opacity: .5; margin: 2px 0; }
+.chart-side { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); min-width: 560px; }
+.sw { display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: -2px; margin-inline-end: 5px; }
+.planned-sw { background: var(--warn-soft); box-shadow: inset 0 -4px 0 var(--warn); }
+.tooth-edit { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+.big-tooth { width: 140px; flex: none; }
+.big-tooth .tsvg { max-width: 140px; }
+.tooth-edit > .col { flex: 1; min-width: 240px; gap: 8px; }
+.pick-res { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.pick { display: flex; justify-content: space-between; gap: 10px; text-align: start; border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 8px 12px; min-height: 44px; align-items: center; }
+.pick span { color: var(--muted); font-size: 13px; }
+.pick.new { color: var(--accent); justify-content: flex-start; }
+.picked { display: flex; gap: 10px; align-items: center; border: 1px solid var(--accent); background: var(--accent-soft); border-radius: 12px; padding: 8px 12px; min-height: 44px; }
+.picked b { flex: 1; }
+.week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 900px) { .week { grid-template-columns: minmax(0, 1fr); } }
+.wday { border: 1px solid var(--line); border-radius: 12px; padding: 6px; display: flex; flex-direction: column; gap: 4px; min-width: 0; background: var(--surface-2); }
+.wday.today { border-color: var(--accent); }
+.wh { border: 0; background: transparent; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; padding: 4px; text-align: start; }
+.wh span { color: var(--muted); font-size: 12.5px; }
+.wev { border: 0; border-inline-start: 4px solid var(--info); background: var(--surface); border-radius: 8px; padding: 6px 8px; font-size: 13px; text-align: start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wev.booked { border-inline-start-color: var(--warn); } .wev.arrived, .wev.chair, .wev.paid { border-inline-start-color: var(--accent); } .wev.noshow { border-inline-start-color: var(--crit); opacity: .7; } .wev.done { border-inline-start-color: var(--warn); }
+.cntin.saved { border-color: var(--accent); background: var(--accent-soft); }
+.phead .chips { margin-top: 6px; }
+.vline input:first-child { flex: 1; }
+details summary { cursor: pointer; padding: 6px 0; }
+.err:empty { display: none; }
+.err { color: var(--crit); font-size: 14px; }
+@media print { .top, .tabs, .btns { display: none !important; } }
+.confirm-layer { z-index: 35; align-items: center; }

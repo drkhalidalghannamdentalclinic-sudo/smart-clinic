@@ -1,0 +1,135 @@
+rules_version = '2';
+// SmartClinic security rules. Paste into Firebase console → Firestore Database → Rules → Publish.
+// The role table must match js/perm.js.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function me() { return request.auth.token.email.lower(); }
+    function userDoc() { return /databases/$(database)/documents/users/$(me()); }
+    function signedIn() { return request.auth != null && request.auth.token.email != null; }
+    function u() { return get(userDoc()).data; }
+    function active() { return signedIn() && exists(userDoc()) && u().active == true; }
+    function isOwner() { return active() && u().role == 'o'; }
+    function rolePerms(r) {
+      return r == 'm' ? ['appt', 'pat', 'cash', 'fin', 'stock', 'stockApprove', 'set', 'alerts']
+           : r == 'd' ? ['appt', 'pat', 'clin']
+           : r == 'a' ? ['appt', 'pat', 'cash', 'stock']
+           : [];
+    }
+    // a grant is 0 (permanent) or an expiry in ms, checked against the server clock
+    function granted(p) {
+      let g = u().get('grants', {});
+      return p in g && (g[p] == 0 || g[p] > request.time.toMillis());
+    }
+    function can(p) {
+      return active() && (u().role == 'o' || p in rolePerms(u().role) || (p == 'clin' && u().get('doctor', false) == true) || granted(p));
+    }
+    // every write carries updatedBy; a new document also carries createdBy — both must be the signed-in person
+    function byMe() {
+      return request.resource.data.get('updatedBy', '') == me()
+        && (resource != null || request.resource.data.get('createdBy', me()) == me());
+    }
+
+    // ---- first sign-in claims ownership, once ----
+    match /meta/owner {
+      allow read: if signedIn();
+      allow create: if signedIn() && !exists(/databases/$(database)/documents/meta/owner)
+        && request.resource.data.email == me()
+        && existsAfter(userDoc()) && getAfter(userDoc()).data.role == 'o';
+      allow update, delete: if false;
+    }
+
+    match /users/{email} {
+      allow read: if active() || (signedIn() && email == me());
+      // bootstrap: the very first owner writes their own record together with meta/owner
+      allow create: if (signedIn() && email == me() && !exists(/databases/$(database)/documents/meta/owner)
+                        && request.resource.data.role == 'o' && request.resource.data.active == true
+                        && getAfter(/databases/$(database)/documents/meta/owner).data.email == me())
+                    || can('setOwner');
+      allow update: if can('setOwner') && !(email == me() && request.resource.data.role != 'o');
+      allow delete: if false;
+    }
+
+    match /settings/{doc} {
+      allow read: if active();
+      allow write: if (doc == 'services' && can('setOwner'))
+                   || (doc == 'clinic' && can('set'))
+                   || (doc == 'suppliers' && (can('stock') || can('stockApprove')));
+    }
+
+    match /patients/{id} {
+      allow read: if active();
+      allow create, update: if can('pat') && byMe();
+      allow delete: if isOwner();
+    }
+
+    // dental chart and treatment plan: doctors write, everyone signed in reads
+    match /clinical/{patientId} {
+      allow read: if active();
+      allow create, update: if can('clin') && byMe();
+      allow delete: if isOwner();
+    }
+
+    // a closed visit can only be changed by the owner
+    match /visits/{id} {
+      allow read: if active();
+      allow create: if can('clin') && byMe();
+      allow update: if can('clin') && byMe() && (resource.data.get('closed', false) != true || isOwner());
+      allow delete: if isOwner();
+    }
+
+    match /prescriptions/{id} {
+      allow read: if active();
+      allow create: if can('clin') && request.resource.data.doctorEmail == me() && byMe();
+      allow update, delete: if isOwner();
+    }
+
+    match /appointments/{id} {
+      allow read: if active();
+      allow create, update: if can('appt') && byMe();
+      allow delete: if can('appt');
+    }
+
+    match /payments/{id} {
+      allow read: if can('cash') || can('fin');
+      allow create: if can('cash') && byMe();
+      allow update, delete: if isOwner();
+    }
+
+    // a closed day is never deleted; the manager or owner can review it
+    match /dayCloses/{date} {
+      allow read: if can('cash') || can('fin');
+      allow create: if can('cash') && byMe();
+      allow update: if can('fin') && byMe();
+      allow delete: if false;
+    }
+
+    match /expenses/{id} {
+      allow read: if can('fin');
+      allow create, update: if can('fin') && byMe();
+      allow delete: if isOwner();
+    }
+
+    // stock/items holds every item in one document (one read per device load)
+    match /stock/{doc} {
+      allow read: if active();
+      allow create: if (can('stock') || can('stockApprove')) && byMe();
+      // a doctor closing a visit deducts the materials it used
+      allow update: if (can('stock') || can('stockApprove') || can('clin')) && byMe();
+      allow delete: if false;
+    }
+
+    match /tasks/{id} {
+      allow read: if active();
+      allow create, update: if active() && byMe();
+      allow delete: if isOwner();
+    }
+
+    // activity log: add only
+    match /audit/{id} {
+      allow read: if isOwner() || can('alerts');
+      allow create: if active() && request.resource.data.by == me();
+      allow update, delete: if false;
+    }
+  }
+}
