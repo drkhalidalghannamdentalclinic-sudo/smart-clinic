@@ -5,12 +5,7 @@
 .tbtn:hover { border-color: var(--accent); }
 .tsvg { width: 100%; max-width: 40px; aspect-ratio: 1; display: block; }
 .chart-wrap { overflow-x: auto; display: flex; flex-direction: column; gap: 10px; }
-.chart-wrap .teeth { min-width: 560px; }
-.chart-wrap .palmer.prim .teeth { min-width: 380px; }
 .chartq { display: flex; flex-direction: column; gap: 6px; }
-.chartq .teeth > :nth-child(8) { margin-right: 8px; }
-.chartq.prim .teeth > :nth-child(8) { margin-right: 0; }
-.chartq.prim .teeth > :nth-child(5) { margin-right: 8px; }
 .midline { border-top: 2px solid var(--ink); opacity: .5; margin: 2px 0; }
 .chart-side { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); min-width: 560px; }
 .sw { display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: -2px; margin-inline-end: 5px; }
@@ -41,3 +36,17 @@ details summary { cursor: pointer; padding: 6px 0; }
 .err { color: var(--crit); font-size: 14px; }
 @media print { .top, .tabs, .btns { display: none !important; } }
 .confirm-layer { z-index: 35; align-items: center; }
+
+/* chart quadrants: vertical line between patient's right and left, horizontal between upper and lower */
+.quad { display: grid; grid-template-columns: minmax(0, 1fr) 3px minmax(0, 1fr); grid-template-rows: auto 3px auto; column-gap: 8px; row-gap: 6px; min-width: 560px; }
+.chartq.prim .quad { min-width: 380px; max-width: 760px; }
+.quad .teeth { grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); }
+.quad .vline, .quad .hline { background: var(--ink); opacity: .55; border-radius: 2px; }
+.quad .vline { margin-block: -4px; }
+.big-tooth { width: 220px; }
+.big-tooth .tsvg { max-width: 220px; }
+.tsvg.big .zp { cursor: pointer; transition: opacity .1s; }
+.tsvg.big .zp:hover { opacity: .75; }
+.tsvg.big .ov { pointer-events: none; }
+.tsvg .zl { font: 600 4.2px var(--f-body); text-anchor: middle; fill: var(--muted); }
+.tsvg .zl.on { fill: #fff; }

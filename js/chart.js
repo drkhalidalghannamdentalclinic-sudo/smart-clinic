@@ -27,22 +27,34 @@ export const toothLabel = t => { t = Number(t); return t > 50 ? `${t % 10 ? 'ABC
 export const toothName = t => { t = Number(t); if (t > 50) return `${tc('لبني', 'Primary')} ${'ABCDE'[t % 10 - 1]} (${tc('ربع', 'Q')} ${Math.floor(t / 10) - 4})`; return String(t); };
 
 // one tooth: five-surface diagram; mesial faces the midline
-function toothSvg(t, d) {
+function toothSvg(t, d, big = false) {
   const q = Math.floor(t / 10) % 4 || 4, leftIsMesial = q === 2 || q === 3, upper = q === 1 || q === 2;
   const z = (d && d.z) || {}, w = (d && d.w) || [];
   const c = s => ZCOLOR[z[s]] || 'var(--surface)';
   const top = upper ? 'B' : 'L', bot = upper ? 'L' : 'B', left = leftIsMesial ? 'M' : 'D', right = leftIsMesial ? 'D' : 'M';
   const miss = w.includes('missing') || w.includes('unerupted');
-  return `<svg viewBox="0 0 40 40" class="tsvg" aria-hidden="true">
-    <polygon points="2,2 38,2 28,12 12,12" fill="${c(top)}"/><polygon points="12,28 28,28 38,38 2,38" fill="${c(bot)}"/>
-    <polygon points="2,2 12,12 12,28 2,38" fill="${c(left)}"/><polygon points="38,2 38,38 28,28 28,12" fill="${c(right)}"/>
-    <rect x="12" y="12" width="16" height="16" fill="${c('O')}"/>
-    <g fill="none" stroke="var(--muted)" stroke-width="1"><rect x="2" y="2" width="36" height="36"/><rect x="12" y="12" width="16" height="16"/><path d="M2 2l10 10M38 2L28 12M2 38l10-10M38 38L28 28"/></g>
+  // on the big drawing every surface is a tap target (data-zs) with its letter on it
+  const zp = k => big ? ` data-zs="${k}" class="zp" role="button" aria-label="${esc(tc(...SURF[k]))}"` : '';
+  const lab = (k, x, y) => big ? `<text x="${x}" y="${y}" class="zl${z[k] ? ' on' : ''}">${k}</text>` : '';
+  return `<svg viewBox="0 0 40 40" class="tsvg${big ? ' big' : ''}" ${big ? '' : 'aria-hidden="true"'}>
+    <polygon points="2,2 38,2 28,12 12,12" fill="${c(top)}"${zp(top)}/><polygon points="12,28 28,28 38,38 2,38" fill="${c(bot)}"${zp(bot)}/>
+    <polygon points="2,2 12,12 12,28 2,38" fill="${c(left)}"${zp(left)}/><polygon points="38,2 38,38 28,28 28,12" fill="${c(right)}"${zp(right)}/>
+    <rect x="12" y="12" width="16" height="16" fill="${c('O')}"${zp('O')}/>
+    <g class="ov" fill="none" stroke="var(--muted)" stroke-width="${big ? 0.6 : 1}"><rect x="2" y="2" width="36" height="36"/><rect x="12" y="12" width="16" height="16"/><path d="M2 2l10 10M38 2L28 12M2 38l10-10M38 38L28 28"/></g>
+    <g class="ov">${lab(top, 20, 8.6)}${lab(bot, 20, 34.6)}${lab(left, 7, 21.6)}${lab(right, 33, 21.6)}${lab('O', 20, 21.6)}
     ${w.includes('crown') ? '<rect x="1" y="1" width="38" height="38" fill="none" stroke="var(--info)" stroke-width="3"/>' : ''}
     ${w.includes('rct') ? '<path d="M20 30v9" stroke="var(--lv-m)" stroke-width="4"/>' : ''}
     ${w.includes('implant') ? '<path d="M14 33h12M15 36h10" stroke="var(--info)" stroke-width="2"/>' : ''}
-    ${miss || w.includes('extract') ? `<path d="M4 4l32 32M36 4L4 36" stroke="${w.includes('extract') ? 'var(--crit)' : 'var(--muted)'}" stroke-width="3"/>` : ''}
+    ${miss || w.includes('extract') ? `<path d="M4 4l32 32M36 4L4 36" stroke="${w.includes('extract') ? 'var(--crit)' : 'var(--muted)'}" stroke-width="3"/>` : ''}</g>
   </svg>`;
+}
+// four quadrants with a vertical midline (right | left) and a horizontal one (upper / lower)
+function quad(up, lo, teeth, plan) {
+  const h = up.length / 2;
+  return `<div class="quad" style="--cols:${h}">
+    <div style="grid-area:1/1">${row(up.slice(0, h), teeth, plan)}</div><div style="grid-area:1/3">${row(up.slice(h), teeth, plan)}</div>
+    <div class="hline" style="grid-area:2/1/3/4"></div><div class="vline" style="grid-area:1/2/4/3"></div>
+    <div style="grid-area:3/1">${row(lo.slice(0, h), teeth, plan)}</div><div style="grid-area:3/3">${row(lo.slice(h), teeth, plan)}</div></div>`;
 }
 function row(ids, teeth, plan) {
   const planned = new Set(); (plan || []).filter(p => p.st !== 'done').forEach(p => String(p.t || '').split(/[,\s]+/).forEach(x => planned.add(x)));
@@ -58,8 +70,8 @@ export function dentFor(patient, choice) {
 let dentChoice = 'auto';
 export function chartHtml(clin, patient) {
   const teeth = (clin && clin.teeth) || {}, plan = (clin && clin.plan) || [], dent = dentFor(patient, dentChoice);
-  const perm = `<div class="chartq"><div class="eyebrow">${tc('الأسنان الدائمة (FDI)', 'Permanent (FDI)')}</div>${row(PERM_UP, teeth, plan)}<div class="midline"></div>${row(PERM_LO, teeth, plan)}</div>`;
-  const prim = `<div class="chartq palmer prim"><div class="eyebrow">${tc('الأسنان اللبنية (Palmer)', 'Primary (Palmer)')}</div>${row(PRIM_UP, teeth, plan)}<div class="midline"></div>${row(PRIM_LO, teeth, plan)}</div>`;
+  const perm = `<div class="chartq"><div class="eyebrow">${tc('الأسنان الدائمة (FDI)', 'Permanent (FDI)')}</div>${quad(PERM_UP, PERM_LO, teeth, plan)}</div>`;
+  const prim = `<div class="chartq prim"><div class="eyebrow">${tc('الأسنان اللبنية (Palmer)', 'Primary (Palmer)')}</div>${quad(PRIM_UP, PRIM_LO, teeth, plan)}</div>`;
   return `<div class="btns"><div class="tabs" role="group" aria-label="${tc('نوع الأسنان', 'Dentition')}">${[['auto', tc('حسب العمر', 'By age')], ['perm', tc('الدائمة', 'Permanent')], ['prim', tc('اللبنية', 'Primary')], ['mixed', tc('المختلطة', 'Mixed')]].map(d => `<button data-dent="${d[0]}" aria-pressed="${dentChoice === d[0]}">${d[1]}</button>`).join('')}</div></div>
     <div class="chart-wrap" dir="ltr"><div class="chart-side"><span>${tc('يمين المريض', "Patient's right")}</span><span>${tc('يسار المريض', "Patient's left")}</span></div>${dent === 'prim' ? prim : dent === 'mixed' ? perm + prim : perm}</div>
     <div class="legend">${Object.entries(ZCOND).map(([k, v]) => `<span><i class="sw" style="background:${ZCOLOR[k]}"></i>${tc(...v)}</span>`).join('')}<span><i class="sw" style="border:3px solid var(--info)"></i>${tc('تاج', 'Crown')}</span><span><i class="sw" style="background:var(--lv-m)"></i>${tc('علاج عصب', 'RCT')}</span><span><i class="sw planned-sw"></i>${tc('في الخطة', 'Planned')}</span></div>`;
@@ -74,12 +86,12 @@ function openTooth(pid, t, clin, patient) {
   const ed = can('clin');
   const cur = JSON.parse(JSON.stringify(((clin && clin.teeth) || {})[t] || { w: [], z: {}, n: '' }));
   cur.w = cur.w || []; cur.z = cur.z || {};
-  let cond = 'caries';
+  let cond = (() => { try { return localStorage.getItem('sc-zcond') ?? 'filling'; } catch (e) { return 'filling'; } })();
   const draw = () => {
     openSheet(`${sheetHead(`${tc('السن', 'Tooth')} ${esc(toothName(t))}`, 'tooth')}
       <div dir="${CL === 'en' ? 'ltr' : 'rtl'}" lang="${CL}" class="col">
       ${ed ? '' : `<p class="banner info">${tc('للعرض فقط: التعديل للطبيب.', 'View only: doctors edit the chart.')}</p>`}
-      <div class="tooth-edit"><div class="big-tooth" dir="ltr">${toothSvg(t, cur)}</div>
+      <div class="tooth-edit"><div class="big-tooth" dir="ltr" id="bigt">${toothSvg(t, cur, ed)}<p class="status">${ed ? tc('اضغط على السطح نفسه لتعليمه، واضغط مرة ثانية لمسحه.', 'Tap a surface to mark it; tap again to clear.') : ''}</p></div>
         <div class="col"><div class="eyebrow">${tc('الحالة التي ستُطبق على السطح', 'Condition to apply')}</div>
           <div class="filters" id="zc">${Object.entries(ZCOND).map(([k, v]) => `<button data-zc="${k}" aria-pressed="${cond === k}" ${ed ? '' : 'disabled'}>${tc(...v)}</button>`).join('')}<button data-zc="" aria-pressed="${cond === ''}" ${ed ? '' : 'disabled'}>${tc('سليم (مسح)', 'Sound (clear)')}</button></div>
           <div class="eyebrow">${tc('الأسطح', 'Surfaces')}</div>
@@ -96,7 +108,8 @@ function openTooth(pid, t, clin, patient) {
       <div class="btns">${ed ? `<button class="btn primary" id="tsave">${tc('حفظ', 'Save')}</button>` : ''}<button class="btn" data-close>${tc('إغلاق', 'Close')}</button></div></div>`, { narrow: true, label: 'tooth' });
     if (!ed) return;
     const keepNote = () => { cur.n = $('tn').value; };
-    $('zc').addEventListener('click', e => { const b = e.target.closest('[data-zc]'); if (b) { keepNote(); cond = b.dataset.zc; draw(); } });
+    $('zc').addEventListener('click', e => { const b = e.target.closest('[data-zc]'); if (b) { keepNote(); cond = b.dataset.zc; try { localStorage.setItem('sc-zcond', cond); } catch (er) {} draw(); } });
+    $('bigt').addEventListener('click', e => { const b = e.target.closest('[data-zs]'); if (!b) return; keepNote(); const k = b.dataset.zs; if (!cond || cur.z[k] === cond) delete cur.z[k]; else cur.z[k] = cond; draw(); });
     $('zs').addEventListener('click', e => { const b = e.target.closest('[data-zs]'); if (!b) return; keepNote(); const k = b.dataset.zs; if (!cond || cur.z[k] === cond) delete cur.z[k]; else cur.z[k] = cond; draw(); });
     $('bk').addEventListener('click', e => { const b = e.target.closest('[data-bk]'); if (!b) return; keepNote(); BLACK[+b.dataset.bk][1].forEach(k => { if (cond) cur.z[k] = cond; else delete cur.z[k]; }); draw(); });
     $('wc').addEventListener('click', e => { const b = e.target.closest('[data-wc]'); if (!b) return; keepNote(); const k = b.dataset.wc; cur.w = cur.w.includes(k) ? cur.w.filter(x => x !== k) : [...cur.w, k]; draw(); });
